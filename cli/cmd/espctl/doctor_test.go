@@ -98,11 +98,28 @@ func TestDoctorReportsMissingSDKAndStillListsPorts(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("uses Unix port enumeration")
 	}
-	t.Setenv("IDF_PATH", filepath.Join(t.TempDir(), "missing"))
-	var out, errOut strings.Builder
-	code := run([]string{"doctor"}, &out, &errOut)
-	if code != 1 || !strings.Contains(errOut.String(), "IDF_PATH") || !strings.Contains(out.String(), "Serial ports") {
-		t.Fatalf("exit %d, stdout %q, stderr %q", code, &out, &errOut)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ESPCTL_EIM_CONFIG", "")
+	t.Setenv("PATH", t.TempDir())
+	for _, tt := range []struct {
+		name        string
+		idfPath     string
+		wantInstall bool
+	}{
+		{name: "missing SDK", wantInstall: true},
+		{name: "invalid IDF_PATH", idfPath: filepath.Join(t.TempDir(), "missing")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("IDF_PATH", tt.idfPath)
+			var out, errOut strings.Builder
+			code := run([]string{"doctor"}, &out, &errOut)
+			if code != 1 || !strings.Contains(errOut.String(), "IDF_PATH") || !strings.Contains(out.String(), "Serial ports") {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, &out, &errOut)
+			}
+			if got := strings.Contains(errOut.String(), "eim wizard"); got != tt.wantInstall {
+				t.Errorf("installation hint present = %t, want %t; stderr %q", got, tt.wantInstall, &errOut)
+			}
+		})
 	}
 }
 

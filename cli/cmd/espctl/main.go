@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,6 +30,9 @@ func run(args []string, out, errOut io.Writer) int {
 	code := 0
 	if err != nil {
 		fmt.Fprintf(errOut, "ESP-IDF: %v\n", err)
+		if errors.Is(err, errSDKNotFound) {
+			printEIMInstallHint(errOut)
+		}
 		code = 1
 	} else {
 		fmt.Fprintf(out, "ESP-IDF: %q (%s)\n", sdk.path, sdk.source)
@@ -51,6 +55,32 @@ func run(args []string, out, errOut io.Writer) int {
 		}
 	}
 	return code
+}
+
+func printEIMInstallHint(out io.Writer) {
+	const docs = "https://docs.espressif.com/projects/idf-im-ui/en/latest/#getting-started"
+	if _, err := exec.LookPath("eim"); err != nil {
+		fmt.Fprintln(out, "Install ESP-IDF Installation Manager (EIM) in the environment running doctor.")
+		switch runtime.GOOS {
+		case "windows":
+			fmt.Fprintln(out, "  winget install Espressif.EIM-CLI")
+		case "darwin":
+			fmt.Fprintln(out, "  brew tap espressif/eim")
+			fmt.Fprintln(out, "  brew install eim")
+		case "linux":
+			if _, err := os.Stat("/etc/debian_version"); err == nil {
+				fmt.Fprintln(out, `On Debian or Ubuntu (including WSL), use Espressif's APT repository:
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://dl.espressif.com/dl/eim/eim.gpg -o /etc/apt/keyrings/eim.gpg
+  sudo chmod 0644 /etc/apt/keyrings/eim.gpg
+  sudo curl -fsSL https://dl.espressif.com/dl/eim/eim.sources -o /etc/apt/sources.list.d/espressif.sources
+  sudo apt update
+  sudo apt install eim-cli`)
+			}
+		}
+		fmt.Fprintln(out, "Official installation instructions:", docs)
+	}
+	fmt.Fprintln(out, "Install the ESP-IDF SDK with: eim wizard")
 }
 
 func checkSDK(sdk sdkConfig, out, errOut io.Writer) bool {

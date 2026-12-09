@@ -23,6 +23,8 @@ go run ./cmd/espctl doctor
 
 Код выхода `0` означает, что проверки SDK выполнены успешно. Пустой список портов допустим. Код `1` означает ошибку диагностики, а `2` — ошибку вызова команды. Для проверки кодов выхода используйте установленный или собранный бинарник, поскольку `go run` оборачивает ошибки запуска.
 
+Если SDK не найден, `doctor` подскажет, как установить EIM и запустить `eim wizard`. Для WSL-проекта выполните команды в терминале WSL. [Инструкция Espressif](https://docs.espressif.com/projects/idf-im-ui/en/latest/#getting-started).
+
 Справка: [инструменты ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-tools.html), [выбор версии в EIM](https://docs.espressif.com/projects/idf-im-ui/en/latest/cli_commands.html), [последовательное подключение](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/establish-serial-connection.html).
 
 ## Тесты
