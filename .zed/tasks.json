@@ -1,0 +1,8 @@
+[
+  {
+    "label": "ESP-IDF: Doctor",
+    "command": "go",
+    "args": ["run", "./cmd/espctl", "doctor"],
+    "cwd": "$ZED_WORKTREE_ROOT/cli"
+  }
+]
