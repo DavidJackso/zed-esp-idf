@@ -11,6 +11,7 @@ import (
 
 type sdkConfig struct {
 	path, toolsPath, python, source string
+	activationScript                string
 }
 
 var errSDKNotFound = errors.New("ESP-IDF not found; set IDF_PATH if you already have an SDK checkout")
@@ -21,11 +22,12 @@ type eimRegistry struct {
 }
 
 type eimInstall struct {
-	ID        string `json:"id"`
-	Path      string `json:"path"`
-	ToolsPath string `json:"idfToolsPath"`
-	Python    string `json:"python"`
-	Status    string `json:"status"`
+	ID               string `json:"id"`
+	Path             string `json:"path"`
+	ToolsPath        string `json:"idfToolsPath"`
+	Python           string `json:"python"`
+	Status           string `json:"status"`
+	ActivationScript string `json:"activationScript"`
 }
 
 func findSDK(home, platform string) (sdkConfig, error) {
@@ -120,7 +122,10 @@ func sdkFromRegistry(data []byte) (sdkConfig, error) {
 			}
 			continue
 		}
-		candidates = append(candidates, sdkConfig{install.Path, install.ToolsPath, install.Python, "EIM"})
+		candidates = append(candidates, sdkConfig{
+			path: install.Path, toolsPath: install.ToolsPath, python: install.Python,
+			source: "EIM", activationScript: install.ActivationScript,
+		})
 	}
 	if len(candidates) == 1 {
 		return candidates[0], nil

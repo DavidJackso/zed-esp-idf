@@ -17,14 +17,32 @@ func main() {
 }
 
 func run(args []string, out, errOut io.Writer) int {
+	const usage = "Usage: espctl <doctor|init [NAME]|build|flash-monitor [--port PORT]>"
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(out, "Usage: espctl doctor")
+		fmt.Fprintln(out, usage)
 		return 0
 	}
-	if len(args) != 1 || args[0] != "doctor" {
-		fmt.Fprintln(errOut, "Usage: espctl doctor")
-		return 2
+	if len(args) == 1 {
+		switch args[0] {
+		case "doctor":
+			return runDoctor(out, errOut)
+		case "build":
+			return runProjectIDF("build", []string{"build"}, out, errOut)
+		}
 	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "init":
+			return runInit(args[1:], os.Stdin, out, errOut)
+		case "flash-monitor":
+			return runFlashMonitor(args[1:], out, errOut)
+		}
+	}
+	fmt.Fprintln(errOut, usage)
+	return 2
+}
+
+func runDoctor(out, errOut io.Writer) int {
 	home, _ := os.UserHomeDir()
 	sdk, err := findSDK(home, runtime.GOOS)
 	code := 0
@@ -104,6 +122,15 @@ func checkSDK(sdk sdkConfig, out, errOut io.Writer) bool {
 	}
 	fmt.Fprintf(out, "Python: %q\n", python)
 
+	toolCheckPath := sdk.toolsPath
+	if sdk.source == "EIM" && filepath.Base(toolCheckPath) == "tools" {
+		// EIM can store toolchains directly in tools, while idf_tools.py
+		// appends tools to IDF_TOOLS_PATH when looking for toolchains.
+		if _, err := os.Stat(filepath.Join(toolCheckPath, "tools")); errors.Is(err, os.ErrNotExist) {
+			toolCheckPath = filepath.Dir(toolCheckPath)
+		}
+	}
+
 	ok := true
 	for _, action := range []string{"check", "check-python-dependencies"} {
 		fmt.Fprintf(out, "\nESP-IDF tools: %s\n", action)
@@ -111,8 +138,12 @@ func checkSDK(sdk sdkConfig, out, errOut io.Writer) bool {
 		cmd := exec.CommandContext(ctx, python, "-E", "-B", filepath.Join(sdk.path, "tools", "idf_tools.py"), action)
 		cmd.Dir = sdk.path
 		cmd.Env = append(cmd.Environ(), "IDF_PATH="+sdk.path)
-		if sdk.toolsPath != "" {
-			cmd.Env = append(cmd.Env, "IDF_TOOLS_PATH="+sdk.toolsPath)
+		toolsPath := sdk.toolsPath
+		if action == "check" {
+			toolsPath = toolCheckPath
+		}
+		if toolsPath != "" {
+			cmd.Env = append(cmd.Env, "IDF_TOOLS_PATH="+toolsPath)
 		}
 		if sdk.python != "" {
 			cmd.Env = append(cmd.Env, "IDF_PYTHON_ENV_PATH="+filepath.Dir(filepath.Dir(python)))

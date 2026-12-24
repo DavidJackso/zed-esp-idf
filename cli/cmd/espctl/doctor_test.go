@@ -129,6 +129,12 @@ func TestCheckSDKReportsToolFailureAndChecksPython(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "SDK with spaces")
 	fakeSDK(t, path)
+	toolsRoot := t.TempDir()
+	toolsPath := filepath.Join(toolsRoot, "tools")
+	if err := os.Mkdir(toolsPath, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_TOOLS_ROOT", toolsRoot)
 	venv := filepath.Join(t.TempDir(), "venv with spaces")
 	python := filepath.Join(venv, "bin", "python")
 	if err := os.MkdirAll(filepath.Dir(python), 0755); err != nil {
@@ -139,8 +145,12 @@ func TestCheckSDKReportsToolFailureAndChecksPython(t *testing.T) {
 [ "$3" = "$IDF_PATH/tools/idf_tools.py" ] || exit 11
 [ "$0" = "$IDF_PYTHON_ENV_PATH/bin/python" ] || exit 12
 case "$4" in
-	check) exit 3 ;;
-	check-python-dependencies) echo "dependencies checked" ;;
+	check)
+		[ "$IDF_TOOLS_PATH" = "$TEST_TOOLS_ROOT" ] || exit 14
+		exit 3 ;;
+	check-python-dependencies)
+		[ "$IDF_TOOLS_PATH" = "$TEST_TOOLS_ROOT/tools" ] || exit 15
+		echo "dependencies checked" ;;
 	*) exit 13 ;;
 esac
 `
@@ -148,7 +158,7 @@ esac
 		t.Fatal(err)
 	}
 	var out, errOut strings.Builder
-	ok := checkSDK(sdkConfig{path: path, python: python}, &out, &errOut)
+	ok := checkSDK(sdkConfig{path: path, toolsPath: toolsPath, python: python, source: "EIM"}, &out, &errOut)
 	if ok || !strings.Contains(errOut.String(), "exit status 3") || !strings.Contains(out.String(), "dependencies checked") {
 		t.Fatalf("success %v, stdout %q, stderr %q", ok, &out, &errOut)
 	}
