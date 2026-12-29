@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">ESP-IDF Tools for Zed</title>
+  <defs>
+    <linearGradient id="case" x2="0.8" y2="1">
+      <stop stop-color="#213c52"/>
+      <stop offset="1" stop-color="#091623"/>
+    </linearGradient>
+    <linearGradient id="trace" x2="0.85" y2="1">
+      <stop stop-color="#82fbe3"/>
+      <stop offset="1" stop-color="#24beeb"/>
+    </linearGradient>
+    <path id="pins" d="M34 19V6m20 13V6m20 13V6m20 13V6"/>
+  </defs>
+  <g fill="none" stroke="#66879c" stroke-width="9" stroke-linecap="round">
+    <use href="#pins"/>
+    <use href="#pins" transform="rotate(90 64 64)"/>
+    <use href="#pins" transform="rotate(180 64 64)"/>
+    <use href="#pins" transform="rotate(270 64 64)"/>
+  </g>
+  <path d="M33 15H99Q113 15 113 29V99Q113 113 99 113H29Q15 113 15 99V33Z" fill="url(#case)" stroke="#375368" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M39 43H86L42 85H89" fill="none" stroke="url(#trace)" stroke-linecap="round" stroke-linejoin="round" stroke-width="11"/>
+  <g fill="#ffbe57" stroke="#112437" stroke-width="3">
+    <circle cx="39" cy="43" r="10"/>
+    <circle cx="89" cy="85" r="10"/>
+  </g>
+  <g fill="#112437">
+    <circle cx="39" cy="43" r="3.5"/>
+    <circle cx="89" cy="85" r="3.5"/>
+  </g>
+</svg>

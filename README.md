@@ -1,177 +1,251 @@
-# ESP-IDF Tools for Zed
+<p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a></p>
 
-`espctl` настраивает подсказки ESP-IDF в Zed, создаёт проекты на C и C++, собирает и прошивает их. Команды доступны из терминала и через задачи Zed. Расширение **ESP-IDF Snippets** добавляет в редактор готовые фрагменты кода.
+<h1 align="center">
+  <img src="docs/assets/espctl.svg" width="88" height="88" alt=""><br>
+  ESP-IDF Tools for Zed
+</h1>
 
-[План второго этапа и критерии проверки](docs/next-stage.md) охватывают автоматическое подключение заголовков, диагностику и управление зависимостями.
+<p align="center">
+  <a href="https://github.com/DavidJackso/zed-esp-idf/actions/workflows/ci.yml"><img src="https://github.com/DavidJackso/zed-esp-idf/actions/workflows/ci.yml/badge.svg?branch=main" alt="Статус проверок Go"></a>
+  <a href="https://github.com/DavidJackso/zed-esp-idf/releases/latest"><img src="https://img.shields.io/github/v/release/DavidJackso/zed-esp-idf?label=release&amp;color=007e73" alt="Последний релиз"></a>
+  <a href="cli/go.mod"><img src="https://img.shields.io/github/go-mod/go-version/DavidJackso/zed-esp-idf?filename=cli%2Fgo.mod&amp;label=Go&amp;color=007d9c" alt="Версия Go"></a>
+</p>
+
+<p align="center">Автодополнение ESP-IDF, сборка и прошивка проектов на C и C++ прямо из Zed.</p>
+
+<p align="center">
+  <a href="docs/assets/completion.gif">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/completion.png">
+      <img src="docs/assets/completion.gif" alt="В Zed выбор esp_timer_get_time() добавляет в demo.c заголовок esp_timer.h" width="994">
+    </picture>
+  </a><br>
+  <em>Выберите <code>esp_timer_get_time()</code>, и Zed добавит <code>#include "esp_timer.h"</code>.</em>
+</p>
+
+- **`espctl`** находит установленный ESP-IDF, настраивает clangd и запускает `idf.py`. Работайте в терминале или через [20 задач Zed](#команды-и-задачи-zed).
+- **[ESP-IDF Snippets](#сниппеты)** добавляет 13 шаблонов для каждого языка. Расширение ставится отдельно и работает без SDK. Для автодополнения и сборки оно необязательно.
+
+[Установка](#установка) · [Первый проект](#первый-проект) · [Существующий проект](#существующий-проект) · [Прошивка](#прошивка-и-монитор) · [Зависимости](#автоматические-заголовки-и-зависимости) · [Диагностика](#диагностика)
 
 ## Установка
 
-Нужны Go 1.22 или новее и установленный ESP-IDF. Выполните эти команды из корня репозитория.
+Для полного набора команд используйте **Linux или WSL2**. В Windows откройте дистрибутив через [`projects: open wsl`](https://zed.dev/docs/remote-development#wsl-support) и установите Go, ESP-IDF и `espctl` в нём же. В macOS и Windows без WSL доступны диагностика SDK, список портов и установка задач.
+
+1. Установите [Zed](https://zed.dev/), Git и [Go 1.22 или новее](https://go.dev/doc/install).
+2. Если SDK ещё нет, установите [ESP-IDF Installation Manager (EIM)](https://docs.espressif.com/projects/idf-im-ui/en/latest/) и запустите `eim wizard`. Выберите компилятор GCC для своего чипа. Для подсказок также нужны `esp-clangd` и `esp-clang-libs`. Подходит и установленная вручную копия ESP-IDF.
+3. Соберите `espctl` из исходников в терминале той среды, где будут выполняться задачи.
 
 ```sh
-cd cli
+git clone https://github.com/DavidJackso/zed-esp-idf.git
+cd zed-esp-idf/cli
 go install ./cmd/espctl
+export PATH="$(go env GOPATH)/bin:$PATH"
+espctl doctor
 ```
 
-Добавьте каталог установки бинарников Go в `PATH` терминала и запустите `espctl doctor`. Обычно бинарник устанавливается в `~/go/bin`. Из каталога `cli` диагностику также можно запустить командой `go run ./cmd/espctl doctor`.
+Чтобы `espctl` был доступен в новых терминалах, скопируйте строку с `export PATH` из примера в `~/.zshrc` или `~/.bashrc`. Если задан `GOBIN`, добавьте в `PATH` этот каталог. Проверьте результат командой `command -v espctl` в терминале Zed.
 
-На Linux и в WSL2 доступны все команды. На macOS и Windows можно запустить диагностику, перечислить порты и подготовить задачи Zed. Для работы через WSL откройте в Zed папку WSL и установите Go, `espctl` и ESP-IDF в той же среде.
+`doctor` выводит путь к SDK и интерпретатору Python, проверяет инструменты и зависимости, затем ищет последовательные порты. **`Serial ports: none found` не мешает сборке.** Плата понадобится при прошивке и чтении логов.
 
-## Быстрый старт
+## Первый проект
 
-**Новый проект.** Перейдите в родительскую папку и создайте проект `sensor-node` с задачами Zed.
+Создайте проект на C в отдельной папке. Флаг `--zed` устанавливает задачи и настраивает подсказки. Без него `init` создаёт только проект ESP-IDF.
 
 ```sh
-espctl init --zed sensor-node
-cd sensor-node
+mkdir -p ~/esp
+cd ~/esp
+espctl init --zed hello_zed
+cd hello_zed
 ```
 
-По умолчанию проект создаётся на C. Для C++ запустите `espctl init --zed --cpp sensor-node`. Команда использует [шаблон C++ из ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-py.html#start-a-new-project-create-project) с `extern "C" void app_main(void)`. Потребуется SDK с поддержкой `create-project --cpp`.
+Откройте в Zed папку `hello_zed` с корневым `CMakeLists.txt`. Если в заголовке окна есть значок **!**, проверьте настройки созданного проекта и [подтвердите доверие к папке](https://zed.dev/docs/worktree-trust), чтобы Zed запустил настроенный языковой сервер.
 
-Если имя занято, команда завершится с ошибкой. Без `--zed` команда `init` создаёт только проект. Если опустить имя, `espctl` запросит его в терминале.
+Замените содержимое `main/hello_zed.c` этим кодом и сохраните файл.
 
-**Существующий проект.** Выполните эти команды в папке с корневым `CMakeLists.txt`. Если задачи уже установлены, достаточно второй команды.
+```c
+#include "esp_log.h"
+
+void app_main(void)
+{
+    ESP_LOGI("demo", "Hello from Zed!");
+}
+```
+
+В палитре команд Zed выберите [`task: spawn`](https://zed.dev/docs/tasks), введите `ESP-IDF` и запустите **ESP-IDF: Build**. В терминале из корня проекта та же сборка запускается командой `espctl build`. Результат — `build/hello_zed.bin`. **Build** оставляет содержимое платы без изменений.
+
+Для **C++** выполните `espctl init --zed --cpp hello_cpp` из `~/esp`. В `main/hello_cpp.cpp` используйте `extern "C" void app_main(void)`. Для этого варианта нужна версия SDK с поддержкой [`idf.py create-project --cpp`](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-py.html).
+
+Если опустить имя, `init` запросит его. Используйте латинские буквы, цифры, `_` и `-`. Первый символ должен быть буквой или цифрой. Если каталог уже существует, команда завершится без изменений.
+
+## Существующий проект
+
+Выполните команды в корне проекта прошивки. Если задачи уже установлены, начните с `espctl clangd`.
 
 ```sh
 espctl zed-tasks
 espctl clangd
+espctl check
 ```
 
-Откройте папку проекта в Zed. Для своего проверенного проекта подтвердите [доверие к папке](https://zed.dev/docs/worktree-trust) через значок **!** в заголовке окна. В ограниченном режиме Zed ждёт подтверждения перед запуском языкового сервера.
+| Файл проекта | Назначение |
+| --- | --- |
+| `.zed/tasks.json` | Команды в меню `task: spawn`. [Шаблон задач](cli/cmd/espctl/tasks.json) можно установить и в родительскую папку, чтобы создавать проекты через **Init Project**. |
+| `.zed/settings.json` | Пути к `espctl`, clangd и компиляторам на этом компьютере. Проверьте их перед добавлением файла в Git. |
+| `.clangd` | Настройки индексации и фильтр несовместимых флагов GCC для редактора. Команды сборки остаются прежними. |
+| `build/compile_commands.json` и `build/project_description.json` | Команды компиляции и сведения о компонентах. Если базы компиляции ещё нет, `espctl clangd` запускает `idf.py reconfigure`. |
 
-В палитре команд выберите `task: spawn`, введите `ESP-IDF` и выберите **Build**. Для сборки плата не нужна. Чтобы записать прошивку и сразу увидеть логи, подключите плату и запустите **ESP-IDF: Flash & Monitor**.
+Если у проекта уже есть свои настройки, выведите предлагаемые файлы через `espctl zed-tasks --print` и `espctl clangd --print` и перенесите нужные части вручную. `zed-tasks` сохраняет существующий файл и сообщает об ошибке. `clangd` может обновить старый шаблон настроек Zed при полном совпадении текста и путей SDK. После изменения настроек перезапустите языковой сервер в Zed.
 
-## Подсказки в коде
+## Прошивка и монитор
 
-Откройте в Zed корень проекта с папками `main` и `build`. В файле C или C++ из `main` начните печатать `esp_res` внутри `app_main`. В [списке автодополнения Zed](https://zed.dev/docs/completions) появятся `esp_restart` и `esp_reset_reason`. Список открывается при вводе. Вручную его можно вызвать через `Ctrl+Space`. При первом открытии дайте clangd время проиндексировать SDK.
+Подключите плату USB-кабелем с передачей данных. В корне проекта найдите порт и определите чип. Вместо `/dev/ttyUSB0` подставьте путь из вывода `espctl ports`.
 
-Функции приходят из заголовков и индекса сборки ESP-IDF. Для них не требуется устанавливать расширение со сниппетами. Если заголовок доступен компоненту, [clangd может добавить его при выборе функции](https://clangd.llvm.org/config#headerinsertion). Для функций с аргументами, например `gpio_set_level`, редактор подскажет типы и имена параметров.
+```sh
+espctl ports
+espctl set-port /dev/ttyUSB0
+espctl detect
+espctl check
+```
 
-| Заголовок | Начните вводить | Пример подсказки |
-| --- | --- | --- |
-| `esp_system.h` | `esp_get_free` | `esp_get_free_heap_size` |
-| `esp_timer.h` | `esp_timer_get_t` | `esp_timer_get_time` |
-| `driver/gpio.h` | `gpio_set_` | `gpio_set_direction` |
-| `esp_wifi.h` | `esp_wifi_` | `esp_wifi_start` |
-| `esp_err.h` | `ESP_ER` | `ESP_ERROR_CHECK` |
-| `freertos/FreeRTOS.h`, затем `freertos/task.h` | `vTask` | `vTaskDelay` |
+`detect` вызывает [`esptool read-mac`](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html) и показывает модель чипа и MAC-адрес. Плата может перезагрузиться. Команда оставляет прошивку и цель сборки без изменений.
 
-`init --zed` устанавливает задачи и автоматически настраивает [clangd в Zed](https://zed.dev/docs/languages/c). Если сервер или заголовки не найдены, проект и задачи сохраняются. Установите `esp-clangd`, `esp-clang-libs` и компилятор для своей платы через EIM и повторите **ESP-IDF: Configure C/C++ (clangd)**.
+Сравните модель чипа со значением `target` в выводе `espctl check`. Если они различаются, выберите цель из `espctl set-target --list`. Например, для ESP32-C3 выполните `espctl set-target esp32c3`. При [смене цели](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-py.html) ESP-IDF очищает `build/` и пересоздаёт `sdkconfig`, сохраняя прежний файл как `sdkconfig.old`.
 
-- `espctl clangd` подбирает сервер, встроенные заголовки и драйверы GCC из окружения SDK. В `.zed/settings.json` записываются локальные пути и [настройки языкового сервера](https://zed.dev/docs/configuring-languages). Учитывайте привязку к компьютеру при публикации проекта.
-- Если базы компиляции ещё нет, команда запускает `idf.py reconfigure`. Аргумент `--compile-commands-dir=build` в `lsp.clangd.binary.arguments` даёт серверу всю базу `build/compile_commands.json`, включая исходники SDK за пределами проекта. Файл `.clangd` исключает несовместимые флаги GCC только для редактора. Если вы обновляете старую конфигурацию, добавьте этот аргумент и перезапустите языковой сервер в Zed.
-- `espctl clangd` обновляет предыдущий шаблон `.zed/settings.json` только при полном совпадении содержимого и путей SDK. Пользовательские настройки остаются без изменений. Посмотреть обе предлагаемые конфигурации можно через `espctl clangd --print`.
-- Для нового файла добавьте его имя в `SRCS` компонента и выполните `espctl reconfigure`. Для файлов вне базы сборки clangd подбирает параметры другого исходника, и часть заголовков может оказаться недоступна.
-- В списке могут быть функции из других компонентов сборки. Если заголовок не найден, проверьте зависимости компонента в `CMakeLists.txt` и запустите **ESP-IDF: Reconfigure**. Для проекта с явными зависимостями GPIO требует `esp_driver_gpio`, Wi-Fi — `esp_wifi`, таймер — `esp_timer`.
+В Zed откройте `task: spawn` и введите `ESP-IDF: Set`. Задача **Set Port** запоминает порт проекта, а **Set Target** выбирает чип для сборки.
+
+![Меню задач Zed с командами ESP-IDF Set Port и Set Target](docs/assets/zed-tasks.png)
+
+Когда порт и цель выбраны, запустите **ESP-IDF: Flash & Monitor** или выполните в терминале следующую команду.
+
+```sh
+espctl flash-monitor
+```
+
+Команда при необходимости соберёт прошивку, **запишет её на выбранную плату** и откроет [IDF Monitor](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-monitor.html). Для примера выше найдите в логе `demo: Hello from Zed!`. Выход — `Ctrl+]`. Закройте монитор перед следующей прошивкой.
+
+- `espctl monitor` открывает логи уже прошитой платы. По умолчанию монитор сбрасывает плату при подключении. Для чтения без сброса используйте `espctl monitor --no-reset`.
+- Приоритет выбора порта — `--port` → `ESPPORT` → сохранённый порт → единственный обнаруженный порт. Если кандидатов несколько, укажите один явно, например `espctl flash --port /dev/ttyACM0`.
+- `set-port` сохраняет путь без проверки подключения. Если `ports` показывает только сохранённый путь, проверьте подключение через `espctl detect`. Выбор хранится отдельно для каждого проекта, обычно в `~/.config/espctl/ports/`. Сбросить его можно через `espctl set-port --clear`.
+
+### USB в WSL2
+
+Если Windows видит COM-порт, а в WSL список пуст, [установите usbipd-win](https://learn.microsoft.com/en-us/windows/wsl/connect-usb) и оставьте терминал WSL открытым. В **PowerShell** выполните `usbipd list`. Замените `4-4` на BUSID своей платы.
+
+1. Если рядом с устройством указано `Not shared`, запустите `usbipd bind --busid 4-4` в PowerShell от имени администратора.
+2. Выполните `usbipd attach --wsl --busid 4-4` в обычном PowerShell.
+3. В **WSL** повторите `espctl ports`. Используйте найденный путь `/dev/ttyUSB…` или `/dev/ttyACM…`. После переподключения USB может понадобиться повторный `attach`.
 
 ## Автоматические заголовки и зависимости
 
-1. В файле C или C++ внутри функции начните вводить `esp_wifi_star` и выберите `esp_wifi_start()` из списка. Проверьте появление `#include "esp_wifi.h"` и сохраните файл.
-2. Запустите **ESP-IDF: Check C/C++ File** через `task: spawn`. Задача проверит сохранённый файл, покажет компонент и недостающие зависимости. Код возврата 1 означает, что требуется действие.
-3. Если нужен `esp_wifi`, сохраните также открытый `CMakeLists.txt` и запустите **ESP-IDF: Fix Dependencies** из вкладки исходника. Задача добавит все однозначно найденные зависимости этого файла в `PRIV_REQUIRES` компонента и выполнит `idf.py reconfigure`. Повторный запуск пропустит уже доступные заголовки.
+Zed запускает `espctl lsp`, который передаёт запросы в clangd. Если clangd пропустил вставку заголовка, `espctl` ищет однозначное объявление функции в публичных заголовках `esp_*.h`, `driver/*.h` и `nvs*.h` текущего SDK. Если метаданные сборки отсутствуют или указывают на другой SDK, продолжает работать обычный clangd.
 
-В терминале из корня проекта доступны те же команды. Замените путь на имя своего файла.
+Чтобы повторить пример из [демонстрации](docs/assets/completion.gif), замените тело `app_main` в `main/hello_zed.c` этими двумя строками.
 
-```sh
-espctl check
-espctl check main/demo.c
-espctl check --fix main/demo.c
+```c
+int64_t uptime = 0;
+ESP_LOGI("demo", "Uptime: %lld us", uptime);
 ```
 
-Без имени файла `check` проверяет выбранный SDK, наличие clangd, настройки Zed, базу компиляции и наличие кэша индекса. Число файлов в кэше не гарантирует завершения индексации. С именем файла команда дополнительно сверяет пути поиска заголовков из `compile_commands.json` с публичными каталогами компонентов из `project_description.json`.
+1. Дайте clangd проиндексировать SDK. Вместо `0` наберите `esp_timer_get_t` и выберите `esp_timer_get_time()` в [списке подсказок](https://zed.dev/docs/completions) (`Ctrl+Space`). Проверьте, появился ли `#include "esp_timer.h"` в начале файла.
+2. Сохраните исходник и открытый `CMakeLists.txt`. Из вкладки исходника запустите **ESP-IDF: Check C/C++ File**. Если заголовок уже доступен, в том числе через другой компонент, правка не нужна.
+3. Если проверка предложила добавить `esp_timer`, просмотрите список и запустите **ESP-IDF: Fix Dependencies**. Задача добавит найденные зависимости файла в `PRIV_REQUIRES` компонента, выполнит `idf.py reconfigure` и проверит пути ещё раз.
 
-**Как появляется заголовок.** Zed запускает локальный `espctl lsp`, который передаёт запросы Espressif clangd. Если сервер не предложил вставку, `espctl` ищет однозначное объявление в публичных заголовках SDK из текущей сборки и добавляет правку в ответ автодополнения. Поддержаны распространённые функции из `esp_*.h`, `nvs*.h` и `driver/*.h`. Выбор подсказки меняет только открытый документ. Если метаданные сборки отсутствуют или SDK не совпадает, продолжает работать обычный clangd.
+```sh
+espctl check main/hello_zed.c
+espctl check --fix main/hello_zed.c
+```
 
-**Границы автоматической правки.** Задача работает с прямыми безусловными директивами `#include` в исходнике. Для публичных заголовков проверьте [зависимости REQUIRES в ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/build-system.html#component-requirements) вручную. При неоднозначном выборе компонента, нескольких регистрациях или переменных в аргументах `idf_component_register` автоматическая правка останавливается. Если повторная конфигурация завершается ошибкой, команда восстанавливает прежний CMake-файл, пока его никто не изменил. После устранения причины выполните `espctl reconfigure`.
+| Начало имени | Функция | Заголовок | Компонент |
+| --- | --- | --- | --- |
+| `esp_timer_get_t` | `esp_timer_get_time` | `esp_timer.h` | `esp_timer` |
+| `esp_wifi_star` | `esp_wifi_start` | `esp_wifi.h` | `esp_wifi` |
+| `gpio_set_l` | `gpio_set_level` | `driver/gpio.h` | `esp_driver_gpio` |
 
-## Готовые фрагменты кода
+**Когда меняется CMake**
 
-Для [установки локального расширения Zed](https://zed.dev/docs/extensions/developing-extensions) выберите `zed: install dev extension` и укажите папку репозитория с [extension.toml](extension.toml). Расширение содержит только [сниппеты](https://zed.dev/docs/extensions/snippets) для C и C++. Их можно использовать и без установленного SDK.
+- Выбор подсказки меняет только открытый документ. Команда `espctl check --fix` учитывает прямые безусловные директивы `#include` в исходнике и пропускает уже доступные заголовки.
+- Если заголовок есть в нескольких компонентах или `idf_component_register` содержит переменные либо встречается несколько раз, добавьте зависимости вручную. Для публичных заголовков проверьте [`REQUIRES`](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/build-system.html#component-requirements).
+- При ошибке повторной конфигурации `espctl` восстанавливает прежний CMake-файл, если с момента правки его никто не изменил. Устраните причину ошибки и запустите `espctl reconfigure`.
 
-Другой способ установки — открыть `snippets: open folder` в Zed и скопировать туда [c.json](snippets/c.json) и [c++.json](snippets/c++.json). Если такие файлы уже есть, перенесите в них только нужные записи. Выберите один способ установки, чтобы подсказки не дублировались. В Windows с WSL папку сниппетов открывайте в самом редакторе.
+## Сниппеты
 
-В файле C или C++ наберите `esp_` и выберите фрагмент из списка. Нажимайте `Tab` для перехода между полями. Например, в `esp_gpio_out` достаточно один раз указать номер GPIO, чтобы обновить его во всех трёх вызовах.
+В палитре команд Zed выберите [`zed: install dev extension`](https://zed.dev/docs/extensions/developing-extensions) и укажите корень этого репозитория с [extension.toml](extension.toml). В файле C или C++ наберите `esp_`, выберите шаблон и переходите между полями клавишей `Tab`.
 
-| Префикс | Куда вставлять и что получится |
+Можно установить только нужные шаблоны. Через [`snippets: open folder`](https://zed.dev/docs/snippets) откройте папку сниппетов Zed и перенесите туда записи из [c.json](snippets/c.json) и [c++.json](snippets/c++.json). Если у вас уже есть одноимённые файлы, объедините записи. Выберите один способ установки, чтобы избежать дубликатов.
+
+| Префикс | Где использовать |
 | --- | --- |
-| `esp_blink` | В пустой файл. Полная программа мигания светодиодом с выбором GPIO и интервала |
-| `esp_main` | На уровне файла. Точка входа на выбранном языке |
-| `esp_headers` | В начало файла. Заголовки для остальных фрагментов |
-| `esp_gpio_out`, `esp_gpio_in` | В функцию. Настройка выхода с начальным уровнем или входа с подтяжкой |
-| `esp_gpio_write`, `esp_gpio_read` | В функцию. Изменение или чтение уровня GPIO |
-| `esp_delay` | В задачу. Задержка FreeRTOS в миллисекундах |
-| `esp_task`, `esp_task_start` | Определение задачи перед `app_main` и её запуск из `app_main` |
-| `esp_logi`, `esp_loge` | В функцию. Информационное сообщение или сообщение об ошибке |
-| `esp_check` | В функцию. Проверка результата типа `esp_err_t` через `ESP_ERROR_CHECK` |
+| `esp_blink` | В пустом файле. Полная программа мигания светодиодом с выбором GPIO и интервала |
+| `esp_main`, `esp_headers` | На уровне файла. Точка входа и заголовки для остальных шаблонов |
+| `esp_gpio_out`, `esp_gpio_in` | В функции. Настройка выхода с начальным уровнем или входа с подтяжкой |
+| `esp_gpio_write`, `esp_gpio_read` | В функции. Запись и чтение уровня GPIO |
+| `esp_delay` | В задаче FreeRTOS. Задержка в миллисекундах |
+| `esp_task`, `esp_task_start` | Определение функции задачи перед `app_main` и запуск задачи из `app_main` |
+| `esp_logi`, `esp_loge` | В функции. Информационное сообщение или сообщение об ошибке |
+| `esp_check` | В функции. Проверка результата через `ESP_ERROR_CHECK` |
 
-В проекте должна быть одна функция `app_main`. Для `esp_blink` замените содержимое нового файла из шаблона. Номер GPIO по умолчанию — 2. Проверьте подключение светодиода на своей плате и при необходимости выберите другой вывод.
+Для `esp_blink` замените содержимое файла из шаблона проекта, чтобы осталась одна функция `app_main`. По умолчанию выбран GPIO 2 с интервалом 500 мс. Сверьте номер вывода со схемой платы. Этот пример рассчитан на обычный светодиод с управлением уровнем GPIO.
 
 ## Команды и задачи Zed
 
-| Задача | Команда в терминале | Действие |
+Откройте `task: spawn` в проекте прошивки. В таблице `FILE` — путь к сохранённому исходнику, который Zed подставляет из активной вкладки. Полный список параметров доступен через `espctl --help` и справку каждой команды, например `espctl monitor --help`.
+
+| Задача Zed | Команда в терминале | Действие |
 | --- | --- | --- |
-| ESP-IDF: Doctor | `espctl doctor` | Проверяет SDK и перечисляет порты |
-| ESP-IDF: Init Project | `espctl init --zed` | Запрашивает имя и создаёт проект в текущей папке |
-| ESP-IDF: Init C++ Project | `espctl init --zed --cpp` | Создаёт проект с файлом `.cpp` и подсказками Zed |
-| ESP-IDF: Configure C/C++ (clangd) | `espctl clangd` | Настраивает подсказки функций, аргументов и переход к определениям |
-| ESP-IDF: Check C/C++ File | `espctl check FILE` | Проверяет настройки и зависимости активного исходника |
-| ESP-IDF: Fix Dependencies | `espctl check --fix FILE` | Добавляет зависимости компонента и обновляет базу сборки |
-| ESP-IDF: Ports | `espctl ports` | Показывает доступные порты и сохранённый выбор |
-| ESP-IDF: Set Port | `espctl set-port` | Запрашивает путь к порту и запоминает его для проекта |
-| ESP-IDF: Detect Chip | `espctl detect` | Подключается к плате через esptool и показывает модель чипа и MAC-адрес |
-| ESP-IDF: Set Target | `espctl set-target` | Предлагает выбрать целевой чип из списка SDK |
-| ESP-IDF: Menuconfig | `espctl menuconfig` | Открывает интерактивное меню настройки проекта |
-| ESP-IDF: Reconfigure | `espctl reconfigure` | Обновляет конфигурацию CMake и базу компиляции |
-| ESP-IDF: Build | `espctl build` | Собирает прошивку |
-| ESP-IDF: Size | `espctl size` | Показывает использование памяти |
-| ESP-IDF: Flash | `espctl flash` | При необходимости собирает прошивку и записывает её на плату |
-| ESP-IDF: Monitor | `espctl monitor` | Показывает логи без прошивки |
-| ESP-IDF: Flash & Monitor | `espctl flash-monitor` | Прошивает плату и открывает монитор |
-| ESP-IDF: Clean | `espctl clean` | Удаляет результаты компиляции |
-| ESP-IDF: Full Clean | `espctl fullclean` | Очищает весь каталог сборки |
-| ESP-IDF: Erase Flash | `espctl erase-flash` | Стирает содержимое флеш-памяти платы |
+| ESP-IDF: Doctor | `espctl doctor` | Проверить SDK, Python и порты |
+| ESP-IDF: Init Project | `espctl init --zed` | Создать проект на C |
+| ESP-IDF: Init C++ Project | `espctl init --zed --cpp` | Создать проект на C++ |
+| ESP-IDF: Configure C/C++ (clangd) | `espctl clangd` | Настроить подсказки и переход к определениям |
+| ESP-IDF: Check C/C++ File | `espctl check FILE` | Проверить настройки и зависимости исходника |
+| ESP-IDF: Fix Dependencies | `espctl check --fix FILE` | Обновить зависимости компонента и конфигурацию сборки |
+| ESP-IDF: Ports | `espctl ports` | Показать порты и сохранённый выбор |
+| ESP-IDF: Set Port | `espctl set-port` | Выбрать порт для проекта |
+| ESP-IDF: Detect Chip | `espctl detect` | Определить модель чипа и прочитать MAC-адрес |
+| ESP-IDF: Set Target | `espctl set-target` | Выбрать чип для сборки |
+| ESP-IDF: Menuconfig | `espctl menuconfig` | Открыть меню настроек прошивки |
+| ESP-IDF: Reconfigure | `espctl reconfigure` | Обновить конфигурацию CMake и базу компиляции |
+| ESP-IDF: Build | `espctl build` | Собрать прошивку |
+| ESP-IDF: Size | `espctl size` | Показать использование памяти |
+| ESP-IDF: Flash | `espctl flash` | Собрать при необходимости и прошить плату |
+| ESP-IDF: Monitor | `espctl monitor` | Открыть монитор порта |
+| ESP-IDF: Flash & Monitor | `espctl flash-monitor` | Прошить плату и открыть монитор |
+| ESP-IDF: Clean | `espctl clean` | Удалить результаты компиляции |
+| ESP-IDF: Full Clean | `espctl fullclean` | Очистить весь каталог сборки |
+| ESP-IDF: Erase Flash | `espctl erase-flash` | Стереть все данные флеш-памяти платы |
 
-### Выбор платы
-
-`espctl ports` работает без SDK. Для определения чипа используйте `espctl detect --port /dev/ttyUSB0`. Команда запускает [esptool read-mac](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html#read-built-in-mac-address-read-mac) без записи прошивки. При подключении плата может перезагрузиться. Цель сборки остаётся прежней.
-
-Чтобы выбрать цель, посмотрите список `espctl set-target --list` и выполните, например, `espctl set-target esp32c3` в корне проекта. При смене цели [idf.py](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-py.html) очистит каталог сборки и пересоздаст `sdkconfig`, сохранив предыдущий как `sdkconfig.old`.
-
-**Перед очисткой проверьте выбранный проект и порт.** Если уже есть `build/` или `sdkconfig`, смена цели требует подтверждения. Команды `fullclean` и `erase-flash` тоже запрашивают подтверждение. Параметр `--yes` пропускает этот запрос. Задачи Zed запускаются с подтверждением.
-
-### Чтение логов и выбор порта
-
-По умолчанию [IDF Monitor](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-monitor.html#target-reset-on-connection) перезагружает плату при подключении. Параметр `--no-reset` позволяет читать логи уже работающей программы без сброса.
-
-```sh
-espctl monitor --no-reset --port /dev/ttyUSB0
-```
-
-Для выхода нажмите `Ctrl+]`. Закройте монитор перед запуском отдельной задачи прошивки на том же порту.
-
-Для сохранения порта выполните `espctl set-port /dev/ttyUSB0` в корне проекта. Выбор хранится отдельно для каждого пути к проекту в каталоге настроек пользователя, обычно `~/.config/espctl/ports/`. Команда `espctl set-port --clear` отменяет выбор.
-
-Порядок выбора порта для `detect`, `flash`, `monitor`, `flash-monitor` и `erase-flash` — `--port`, переменная `ESPPORT`, сохранённый порт, затем единственный найденный порт. При нескольких кандидатах без явного выбора команда перечислит их и завершится с ошибкой. В Zed можно указать `ESPPORT` в поле `env` задачи или задать аргументы, например `"args": ["monitor", "--no-reset", "--port", "/dev/ttyUSB0"]`.
-
-### Где хранятся задачи
-
-`espctl zed-tasks` создаёт `.zed/tasks.json` в текущей папке. Для запуска **Init Project** из Zed можно установить задачи и в родительской папке. `espctl` должен быть доступен в `PATH` терминала Zed.
-
-Если файл уже есть, команда оставит его без изменений и завершится с ошибкой. Выведите [шаблон](cli/cmd/espctl/tasks.json) командой `espctl zed-tasks --print` и скопируйте нужные объекты в массив [задач Zed](https://zed.dev/docs/tasks#task-templates). Команда `zed: open project tasks` открывает файл проекта, а `zed: open tasks` — глобальный файл.
-
-В самом репозитории есть локальная задача **ESP-IDF: Doctor**, которая запускает диагностику из исходного кода через `go run`.
+**Перед подтверждением проверьте проект и порт.** `fullclean` и `erase-flash` запрашивают подтверждение. `set-target` делает это при наличии `build/` или `sdkconfig`. В терминале флаг `--yes` пропускает запрос. В задачах Zed подтверждения включены.
 
 ## Диагностика
 
-- Doctor ищет SDK по абсолютному `IDF_PATH`, затем по реестру ESP-IDF Installation Manager (EIM), затем по `idf.py` в `PATH` и в каталогах `~/esp/esp-idf` и `~/esp-idf`. Для реестра EIM в нестандартном месте задайте его абсолютный путь в `ESPCTL_EIM_CONFIG`. При нескольких готовых установках без выбранной версии используйте `eim select` или `IDF_PATH`.
-- Doctor запускает `idf_tools.py check` и `idf_tools.py check-python-dependencies`. Для ручной установки он учитывает `IDF_TOOLS_PATH` и `IDF_PYTHON_ENV_PATH`. При проверке Python-зависимостей ESP-IDF может обновить локальные метаданные.
-- Doctor перечисляет порты-кандидаты. Linux использует `/dev/ttyACM*` и `/dev/ttyUSB*`, macOS использует `/dev/cu.*`, а Windows получает COM-порты через PowerShell. Успешная проверка SDK возможна и при пустом списке портов.
+Для проверки установки запустите `espctl doctor`. В проекте используйте `espctl check` для проверки SDK, настроек clangd и базы компиляции. Команда также показывает число файлов в кэше индекса. Вызов `espctl check FILE` дополнительно проверяет зависимости сохранённого исходника. Если `check` завершился с кодом 1, прочитайте сообщение перед изменением файлов.
 
-Все команды, вызывающие `idf.py`, используют тот же порядок выбора SDK. Для EIM они получают окружение из зарегистрированного скрипта активации. Для ручной установки используется активированное окружение или `export.sh` выбранного SDK. Команда `zed-tasks` работает без SDK.
+| Симптом | Что проверить |
+| --- | --- |
+| `espctl: command not found` в Zed | Выполните `command -v espctl` в терминале редактора. Проверьте `PATH`, `go env GOBIN GOPATH` и выбранный дистрибутив WSL. |
+| В списке есть только **Doctor** | В этом репозитории [локальная задача](.zed/tasks.json) запускает `go run`. Откройте корень проекта прошивки и установите задачи через `espctl zed-tasks`. |
+| Одна задача встречается дважды | Сравните `zed: open tasks` и `zed: open project tasks`. Оставьте по одной копии каждой задачи в глобальном файле или в проекте. |
+| `doctor` сообщает о неподдерживаемой версии Python | Сверьте пути `ESP-IDF` и `Python` в начале вывода. Активируйте окружение нужного SDK. Если интерпретатор из виртуального окружения пропал, восстановите установку через EIM. |
+| `Serial ports: none found` | Проверьте кабель и [подключение USB к WSL](#usb-в-wsl2). В Linux `espctl ports` ищет `/dev/ttyUSB*` и `/dev/ttyACM*`. |
+| `Permission denied` или порт занят | Закройте другие мониторы. Сравните группу устройства (`ls -l /dev/ttyUSB0`) с группами пользователя (`id`). |
+| `init --zed` создал проект, но подсказок нет | Проверьте доверие к папке, `esp-clangd`, `esp-clang-libs` и GCC для своего чипа. Повторите `espctl clangd` в созданном каталоге и перезапустите языковой сервер. |
+| Подсказки есть только для кода проекта | Сравните `.zed/settings.json` с выводом `espctl clangd --print`. Для индексации исходников SDK нужен аргумент `--compile-commands-dir=build` в `lsp.clangd.binary.arguments`. |
+| `outside the build` или `missing compile command` | Добавьте файл в `SRCS` компонента, выполните `espctl reconfigure` и повторите `espctl check FILE`. |
+| `digitalWrite`, `pinMode` или `HIGH` не определены | В обычном проекте ESP-IDF используйте `app_main`, `gpio_set_direction`, `gpio_set_level` и `vTaskDelay`. Пример есть в `esp_blink`. |
 
-Если SDK отсутствует, Doctor выводит подсказку по установке EIM. Если Windows видит плату, а Doctor в WSL показывает пустой список портов, проверьте состояние устройства в `usbipd list` и при необходимости снова подключите его через `usbipd attach --wsl --busid <BUSID>`. При отказе в доступе проверьте права порта через `ls -l /dev/ttyUSB0` и группы текущего пользователя через `id`. [Установка ESP-IDF через EIM](https://docs.espressif.com/projects/idf-im-ui/en/latest/#getting-started), [подключение USB-устройств к WSL](https://learn.microsoft.com/en-us/windows/wsl/connect-usb).
+### Как выбирается SDK
 
-## Тесты
+`espctl` сначала проверяет абсолютный `IDF_PATH`, затем реестр EIM, `idf.py` в `PATH` и каталоги `~/esp/esp-idf` и `~/esp-idf`. Неверный `IDF_PATH` останавливает поиск. Если установлено несколько версий, выберите нужную через `eim select` и убедитесь, что `IDF_PATH` не указывает на другую версию.
+
+- В Linux и WSL реестр EIM по умолчанию находится в `~/.espressif/tools/eim_idf.json`. Для другого расположения задайте абсолютный путь к файлу в `ESPCTL_EIM_CONFIG`. Команды сборки получают окружение из скрипта активации EIM.
+- Для ручной установки учитываются `IDF_TOOLS_PATH` и `IDF_PYTHON_ENV_PATH`. Команды сборки используют активированное окружение или `export.sh` выбранного SDK.
+- `doctor` запускает `idf_tools.py check` и `idf_tools.py check-python-dependencies`. Для `espctl ports` и `espctl zed-tasks` SDK не нужен.
+
+## Разработка
+
+Исходный код находится в [cli/cmd/espctl](cli/cmd/espctl), шаблоны C и C++ — в [snippets](snippets). [Описание работы с заголовками и зависимостями](docs/next-stage.md) содержит ссылки на тесты.
+
+Из корня репозитория запустите те же проверки, что и [GitHub Actions](.github/workflows/ci.yml). Для них достаточно Go.
 
 ```sh
 cd cli
@@ -179,7 +253,12 @@ go test ./...
 go vet ./...
 ```
 
-Для проверок с установленным SDK выполните из `cli` нужную команду. Оба теста работают во временных проектах без подключения платы.
+Для интеграционных тестов оставайтесь в `cli/`. Потребуются Linux или WSL2, ESP-IDF с шаблоном C++, инструменты clangd и компилятор для цели по умолчанию. Плата не нужна.
 
-- `ESPCTL_TEST_SDK=1 go test -count=1 -timeout 3m -run '^TestClangdCompletions$' -v ./...` запускает clangd через обработчик LSP на C и C++. Тест проверяет аргументы `gpio_set_level`, поиск по индексу и вставку заголовков для таймера и Wi-Fi.
-- `ESPCTL_TEST_SDK=1 go test -count=1 -timeout 6m -run '^TestSnippetFirmware$' -v ./...` собирает примеры из сниппетов на C и C++.
+```sh
+ESPCTL_TEST_SDK=1 go test -count=1 -timeout 10m -run '^(TestClangdCompletions|TestSnippetFirmware)$' -v ./...
+```
+
+Тесты создают временные проекты, проверяют подсказки C и C++, вставку заголовков и повторный запуск `--fix`, затем собирают прошивки из сниппетов. Примеры сборки из README проверены в Ubuntu 22.04 под WSL2 с ESP-IDF v6.2-beta1 и целью `esp32`.
+
+В отчёте об ошибке укажите ОС, версию ESP-IDF, модель чипа и команду для воспроизведения. Перед публикацией вывода уберите личные пути и идентификаторы устройств.
