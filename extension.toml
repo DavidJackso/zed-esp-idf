@@ -1,0 +1,8 @@
+id = "esp-idf"
+name = "ESP-IDF Snippets"
+version = "0.1.0"
+schema_version = 1
+authors = ["DavidJackso"]
+description = "ESP-IDF snippets for C and C++ in Zed, including GPIO, FreeRTOS tasks, logging and error handling."
+repository = "https://github.com/DavidJackso/zed-esp-idf"
+snippets = ["./snippets/c.json", "./snippets/c++.json"]

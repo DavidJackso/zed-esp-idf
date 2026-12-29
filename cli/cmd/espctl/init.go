@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -14,9 +15,25 @@ import (
 var projectNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 func runInit(args []string, in io.Reader, out, errOut io.Writer) int {
-	const usage = "Usage: espctl init [NAME]"
+	flags := flag.NewFlagSet("init", flag.ContinueOnError)
+	flags.SetOutput(errOut)
+	if helpRequested(args) {
+		flags.SetOutput(out)
+	}
+	zed := flags.Bool("zed", false, "Install Zed tasks and configure C/C++ completions")
+	cpp := flags.Bool("cpp", false, "Use the ESP-IDF C++ template")
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "Usage: espctl init [--zed] [--cpp] [NAME]")
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
 	var name string
-	switch len(args) {
+	switch flags.NArg() {
 	case 0:
 		fmt.Fprint(out, "Project name: ")
 		line, err := bufio.NewReader(in).ReadString('\n')
@@ -26,13 +43,9 @@ func runInit(args []string, in io.Reader, out, errOut io.Writer) int {
 		}
 		name = strings.TrimSpace(line)
 	case 1:
-		if args[0] == "-h" || args[0] == "--help" {
-			fmt.Fprintln(out, usage)
-			return 0
-		}
-		name = args[0]
+		name = flags.Arg(0)
 	default:
-		fmt.Fprintln(errOut, usage)
+		flags.Usage()
 		return 2
 	}
 	if !projectNamePattern.MatchString(name) {
@@ -49,11 +62,24 @@ func runInit(args []string, in io.Reader, out, errOut io.Writer) int {
 		fmt.Fprintf(errOut, "ESP-IDF init: cannot create %q: %v\n", path, err)
 		return 1
 	}
-	if code := runIDF("init", []string{"create-project", "--path", path, name}, out, errOut); code != 0 {
+	createArgs := []string{"create-project", "--path", path}
+	if *cpp {
+		createArgs = append(createArgs, "--cpp")
+	}
+	if code := runIDF("init", append(createArgs, name), out, errOut); code != 0 {
 		if entries, err := os.ReadDir(path); err == nil && len(entries) == 0 {
 			_ = os.Remove(path)
 		}
 		return code
+	}
+	if *zed {
+		if err := installZedTasks(path); err != nil {
+			fmt.Fprintf(errOut, "Project created at %q, but Zed task installation failed: %v\n", path, err)
+			return 1
+		}
+		if err := configureClangd(path, false, out, errOut); err != nil {
+			fmt.Fprintf(errOut, "Project and tasks created. C/C++ setup failed: %v\nRetry with espctl clangd in the project directory.\n", err)
+		}
 	}
 	fmt.Fprintf(out, "Open %q in Zed and run ESP-IDF: Build.\n", path)
 	return 0

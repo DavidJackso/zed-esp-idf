@@ -17,29 +17,83 @@ func main() {
 }
 
 func run(args []string, out, errOut io.Writer) int {
-	const usage = "Usage: espctl <doctor|init [NAME]|build|flash-monitor [--port PORT]>"
-	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+	const usage = `Usage: espctl <command>
+
+  doctor                              Check the SDK and list serial ports
+  init [--zed] [--cpp] [NAME]         Create a C or C++ firmware project
+  zed-tasks [--print]                 Install or print .zed/tasks.json
+  clangd [--print]                    Configure ESP-IDF completions in Zed
+  check [--fix] [FILE]                Diagnose completions and component dependencies
+  reconfigure                         Regenerate the build configuration
+  size                                Show firmware memory use
+  clean                               Remove compiled files
+  fullclean [--yes]                   Clear the entire build directory
+  ports                               List serial ports and saved selection
+  set-port [PORT|--clear]             Save or clear a port for this project
+  detect [--port PORT]                Identify the chip using esptool
+  set-target [--list|[--yes] TARGET]  Select a supported ESP-IDF target
+  erase-flash [--port PORT] [--yes]   Erase all data on the board
+  menuconfig                          Configure the firmware project
+  build                               Build the firmware
+  flash [--port PORT]                 Flash the firmware
+  monitor [--port PORT] [--no-reset]  Open the monitor without flashing
+  flash-monitor [--port PORT]         Flash and open the serial monitor`
+	if helpRequested(args) {
 		fmt.Fprintln(out, usage)
 		return 0
 	}
-	if len(args) == 1 {
-		switch args[0] {
-		case "doctor":
+	if len(args) == 0 {
+		fmt.Fprintln(errOut, usage)
+		return 2
+	}
+
+	command, rest := args[0], args[1:]
+	switch command {
+	case "init":
+		return runInit(rest, os.Stdin, out, errOut)
+	case "zed-tasks":
+		return runZedTasks(rest, out, errOut)
+	case "check":
+		return runCheck(rest, out, errOut)
+	case "lsp":
+		return runLSP(rest, os.Stdin, out, errOut)
+	case "clangd":
+		return runClangd(rest, out, errOut)
+	case "set-port":
+		return runSetPort(rest, os.Stdin, out, errOut)
+	case "set-target":
+		return runSetTarget(rest, os.Stdin, out, errOut)
+	case "fullclean":
+		return runFullClean(rest, os.Stdin, out, errOut)
+	case "flash", "monitor", "flash-monitor", "detect", "erase-flash":
+		return runSerial(command, rest, os.Stdin, out, errOut)
+	case "doctor", "ports", "build", "menuconfig", "reconfigure", "size", "clean":
+		if helpRequested(rest) {
+			fmt.Fprintln(out, "Usage: espctl", command)
+			return 0
+		}
+		if len(rest) != 0 {
+			fmt.Fprintln(errOut, "Usage: espctl", command)
+			return 2
+		}
+		if command == "ports" {
+			return showPorts(out, errOut)
+		}
+		if command == "doctor" {
 			return runDoctor(out, errOut)
-		case "build":
-			return runProjectIDF("build", []string{"build"}, out, errOut)
 		}
-	}
-	if len(args) > 0 {
-		switch args[0] {
-		case "init":
-			return runInit(args[1:], os.Stdin, out, errOut)
-		case "flash-monitor":
-			return runFlashMonitor(args[1:], out, errOut)
+		if !checkProjectRoot(command, errOut) {
+			return 1
 		}
+		return runIDF(command, args, out, errOut)
+	default:
+		fmt.Fprintln(errOut, usage)
+		return 2
 	}
-	fmt.Fprintln(errOut, usage)
-	return 2
+}
+
+func helpRequested(args []string) bool {
+	return len(args) == 1 && (args[0] == "--help" || args[0] == "-h")
 }
 
 func runDoctor(out, errOut io.Writer) int {
@@ -59,18 +113,8 @@ func runDoctor(out, errOut io.Writer) int {
 		}
 	}
 
-	ports, err := serialPorts()
-	switch {
-	case err != nil:
-		fmt.Fprintf(errOut, "Serial ports: %v\n", err)
-		code = 1
-	case len(ports) == 0:
-		fmt.Fprintln(out, "Serial ports: none found")
-	default:
-		fmt.Fprintln(out, "Serial ports (candidate devices):")
-		for _, port := range ports {
-			fmt.Fprintf(out, "  %s\n", port)
-		}
+	if showPorts(out, errOut) != 0 {
+		return 1
 	}
 	return code
 }

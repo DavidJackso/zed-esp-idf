@@ -1,0 +1,14 @@
+CompileFlags:
+  CompilationDatabase: build
+  # GCC-only flags. Keep the actual build commands unchanged.
+  Remove:
+    - -fno-shrink-wrap
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -fzero-init-padding-bits=*
+    - -fno-malloc-dce
+    - -Wunused-but-set-variable=*
+Diagnostics:
+  Includes:
+    # FreeRTOS.h provides configuration required by other FreeRTOS headers.
+    IgnoreHeader: ['freertos/FreeRTOS\.h']

@@ -1,0 +1,122 @@
+[
+  {
+    "label": "ESP-IDF: Doctor",
+    "command": "espctl",
+    "args": ["doctor"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Init Project",
+    "command": "espctl",
+    "args": ["init", "--zed"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Init C++ Project",
+    "command": "espctl",
+    "args": ["init", "--zed", "--cpp"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Configure C/C++ (clangd)",
+    "command": "espctl",
+    "args": ["clangd"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Check C/C++ File",
+    "command": "espctl",
+    "args": ["check", "--", "$ZED_FILE"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Fix Dependencies",
+    "command": "espctl",
+    "args": ["check", "--fix", "--", "$ZED_FILE"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Ports",
+    "command": "espctl",
+    "args": ["ports"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Set Port",
+    "command": "espctl",
+    "args": ["set-port"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Detect Chip",
+    "command": "espctl",
+    "args": ["detect"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Set Target",
+    "command": "espctl",
+    "args": ["set-target"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Menuconfig",
+    "command": "espctl",
+    "args": ["menuconfig"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Reconfigure",
+    "command": "espctl",
+    "args": ["reconfigure"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Build",
+    "command": "espctl",
+    "args": ["build"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Size",
+    "command": "espctl",
+    "args": ["size"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Flash",
+    "command": "espctl",
+    "args": ["flash"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Monitor",
+    "command": "espctl",
+    "args": ["monitor"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Flash & Monitor",
+    "command": "espctl",
+    "args": ["flash-monitor"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Clean",
+    "command": "espctl",
+    "args": ["clean"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Full Clean",
+    "command": "espctl",
+    "args": ["fullclean"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "ESP-IDF: Erase Flash",
+    "command": "espctl",
+    "args": ["erase-flash"],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]

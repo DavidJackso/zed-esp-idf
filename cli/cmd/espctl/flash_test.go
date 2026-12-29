@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestFlashPort(t *testing.T) {
+func TestSelectPort(t *testing.T) {
 	for _, test := range []struct {
 		name, explicit, configured, want, wantErr string
 		ports                                     []string
@@ -17,7 +17,7 @@ func TestFlashPort(t *testing.T) {
 		{name: "multiple ports", ports: []string{"/dev/ttyACM0", "/dev/ttyUSB0"}, wantErr: "/dev/ttyACM0, /dev/ttyUSB0"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			port, err := flashPort(test.explicit, test.configured, func() ([]string, error) {
+			port, err := selectPort(test.explicit, test.configured, func() ([]string, error) {
 				if test.explicit != "" || test.configured != "" {
 					t.Fatal("enumerated ports despite explicit configuration")
 				}
@@ -33,5 +33,21 @@ func TestFlashPort(t *testing.T) {
 				t.Fatalf("port %q, error %v, want %q", port, err, test.want)
 			}
 		})
+	}
+}
+
+func TestSerialUsage(t *testing.T) {
+	for _, args := range [][]string{
+		{"flash", "--no-reset"},
+		{"flash-monitor", "--no-reset"},
+		{"monitor", "--port"},
+		{"monitor", "--port", "--no-reset"},
+		{"flash", "--port="},
+		{"monitor", "flash"},
+	} {
+		var out, errOut strings.Builder
+		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "Usage: espctl "+args[0]) {
+			t.Errorf("%v exit %d, stderr %q", args, code, &errOut)
+		}
 	}
 }
