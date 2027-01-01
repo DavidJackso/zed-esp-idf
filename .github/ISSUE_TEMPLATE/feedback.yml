@@ -1,0 +1,27 @@
+name: ESP-IDF setup feedback
+description: Share a working configuration or tell us where you got stuck. English and Russian are welcome.
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Omit credentials, device IDs, personal paths and private source code.
+  - type: input
+    id: setup
+    attributes:
+      label: Environment
+      description: Include your OS, Zed version, ESP-IDF version and chip, where applicable.
+      placeholder: Ubuntu 22.04 on WSL2, Zed 1.33, ESP-IDF v6.2-beta1, ESP32
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What did you try and what happened?
+      description: Mention the command, task or snippet and whether it worked. For a problem, include the expected result and the shortest steps to reproduce it.
+      placeholder: I selected esp_timer_get_time() in a C++ file. Zed added esp_timer.h once and the project built.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would make this easier?
+      description: A missing step in the guide, a more useful error message or another snippet you use often.

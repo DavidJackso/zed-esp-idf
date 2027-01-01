@@ -1,7 +1,7 @@
 {
   "ESP-IDF Blink": {
     "prefix": "esp_blink",
-    "description": "Полный пример мигания светодиодом. Вставьте в пустой файл, выберите GPIO и интервал в мс.",
+    "description": "Insert a complete LED blink example in an empty file. Choose the GPIO pin and interval in milliseconds.",
     "body": [
       "#include \"driver/gpio.h\"",
       "#include \"esp_err.h\"",
@@ -27,7 +27,7 @@
   },
   "ESP-IDF Entry point": {
     "prefix": "esp_main",
-    "description": "Точка входа приложения. В проекте должна быть одна функция app_main.",
+    "description": "Define the application entry point. Use one app_main per project.",
     "body": [
       "extern \"C\" void app_main(void)",
       "{",
@@ -37,7 +37,7 @@
   },
   "ESP-IDF Headers": {
     "prefix": "esp_headers",
-    "description": "Заголовки для GPIO, логов, обработки ошибок и задач FreeRTOS.",
+    "description": "Include the headers for GPIO, logging, error handling and FreeRTOS tasks.",
     "body": [
       "#include \"driver/gpio.h\"",
       "#include \"esp_err.h\"",
@@ -49,7 +49,7 @@
   },
   "ESP-IDF GPIO output": {
     "prefix": "esp_gpio_out",
-    "description": "Настроить выход GPIO и задать начальный уровень. Нужны driver/gpio.h и esp_err.h.",
+    "description": "Configure a GPIO output and set its initial level. Requires driver/gpio.h and esp_err.h.",
     "body": [
       "ESP_ERROR_CHECK(gpio_reset_pin(GPIO_NUM_${1:2}));",
       "ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_${1:2}, GPIO_MODE_OUTPUT));",
@@ -58,7 +58,7 @@
   },
   "ESP-IDF GPIO input": {
     "prefix": "esp_gpio_in",
-    "description": "Настроить вход GPIO с подтяжкой. Нужны driver/gpio.h и esp_err.h.",
+    "description": "Configure a GPIO input and choose a pull mode. Requires driver/gpio.h and esp_err.h.",
     "body": [
       "ESP_ERROR_CHECK(gpio_reset_pin(GPIO_NUM_${1:4}));",
       "ESP_ERROR_CHECK(gpio_set_direction(GPIO_NUM_${1:4}, GPIO_MODE_INPUT));",
@@ -67,22 +67,22 @@
   },
   "ESP-IDF GPIO write": {
     "prefix": "esp_gpio_write",
-    "description": "Изменить уровень на выходе. Нужны driver/gpio.h и esp_err.h.",
+    "description": "Set a GPIO output level. Requires driver/gpio.h and esp_err.h.",
     "body": ["ESP_ERROR_CHECK(gpio_set_level(GPIO_NUM_${1:2}, ${2:1}));$0"]
   },
   "ESP-IDF GPIO read": {
     "prefix": "esp_gpio_read",
-    "description": "Прочитать уровень на входе. Нужен driver/gpio.h.",
+    "description": "Read a GPIO input level. Requires driver/gpio.h.",
     "body": ["const int ${1:level} = gpio_get_level(GPIO_NUM_${2:4});$0"]
   },
   "ESP-IDF Delay": {
     "prefix": "esp_delay",
-    "description": "Приостановить текущую задачу на указанное время в мс. Нужны freertos/FreeRTOS.h и freertos/task.h.",
+    "description": "Delay the current task for a number of milliseconds. Requires freertos/FreeRTOS.h and freertos/task.h.",
     "body": ["vTaskDelay(pdMS_TO_TICKS(${1:1000}));$0"]
   },
   "ESP-IDF Task function": {
     "prefix": "esp_task",
-    "description": "Функция периодической задачи FreeRTOS. Вставьте перед app_main и запустите через esp_task_start.",
+    "description": "Define a periodic FreeRTOS task before app_main. Start it with esp_task_start.",
     "body": [
       "static void ${1:worker_task}(void *arg)",
       "{",
@@ -97,7 +97,7 @@
   },
   "ESP-IDF Start task": {
     "prefix": "esp_task_start",
-    "description": "Запустить задачу FreeRTOS. Задайте функцию, стек в байтах и приоритет. Нужен esp_log.h.",
+    "description": "Start a FreeRTOS task. Choose the function, stack size in bytes and priority. Uses esp_log.h for errors.",
     "body": [
       "if (xTaskCreate(${1:worker_task}, \"${1:worker_task}\", ${2:4096}, NULL, ${3:5}, NULL) != pdPASS) {",
       "    ESP_LOGE(\"app\", \"Failed to create ${1:worker_task}\");",
@@ -106,17 +106,17 @@
   },
   "ESP-IDF Info log": {
     "prefix": "esp_logi",
-    "description": "Информационное сообщение с тегом. Нужен esp_log.h.",
+    "description": "Log an informational message with a tag. Requires esp_log.h.",
     "body": ["ESP_LOGI(\"${1:app}\", \"${2:Ready}\");$0"]
   },
   "ESP-IDF Error log": {
     "prefix": "esp_loge",
-    "description": "Сообщение об ошибке с тегом. Нужен esp_log.h.",
+    "description": "Log an error message with a tag. Requires esp_log.h.",
     "body": ["ESP_LOGE(\"${1:app}\", \"${2:Operation failed}\");$0"]
   },
   "ESP-IDF Check error": {
     "prefix": "esp_check",
-    "description": "Проверить esp_err_t и прервать выполнение при ошибке. Нужен esp_err.h.",
+    "description": "Check an esp_err_t result and abort on error. Requires esp_err.h.",
     "body": ["ESP_ERROR_CHECK(${1:result});$0"]
   }
 }

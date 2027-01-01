@@ -7,7 +7,7 @@
 | Диагностика | `espctl check FILE` | [Проверка путей и доступных компонентов](../cli/cmd/espctl/dependencies_test.go) |
 | Автоматические заголовки | `espctl lsp` и Espressif clangd | [Тесты протокола и повторных вставок](../cli/cmd/espctl/lsp_test.go) |
 | Зависимости | `espctl check --fix FILE` | [Проверка C, C++ и повторной конфигурации с SDK](../cli/cmd/espctl/completion_test.go) |
-| Установка | `espctl clangd` и [задачи Zed](../cli/cmd/espctl/tasks.json) | [Рабочий сценарий в редакторе](../README.md#автоматические-заголовки-и-зависимости) |
+| Установка | `espctl clangd` и [задачи Zed](../cli/cmd/espctl/tasks.json) | [Рабочий сценарий в редакторе](../README.ru.md#автоматические-заголовки-и-зависимости) |
 
 ## 1. Диагностика проекта
 
