@@ -24,6 +24,7 @@
 </p>
 
 - **`espctl`** finds your ESP-IDF installation, configures clangd, and runs `idf.py`. Use it from the terminal or through [20 Zed tasks](#zed-tasks-and-cli-commands).
+- **[ESP-IDF Tools](extensions/esp-idf-tools)** enables SDK and `CONFIG_*` completions in selected Linux and WSL2 projects.
 - **[ESP-IDF Snippets](#snippets)** adds 13 templates per language. This optional extension works without the SDK. You can build firmware and use SDK completions without installing it.
 
 [Installation](#installation) · [First project](#first-project) · [Existing project](#existing-project) · [Flashing](#flash-and-monitor) · [Dependencies](#automatic-headers-and-dependencies) · [Troubleshooting](#troubleshooting)
@@ -49,6 +50,29 @@ espctl doctor
 Copy the `export PATH` line from the example into `~/.zshrc` or `~/.bashrc` so new terminals can find `espctl`. If you set `GOBIN`, add that directory to `PATH` instead. Run `command -v espctl` in Zed’s terminal to verify the path.
 
 `doctor` reports the SDK and Python paths, checks the tools and Python dependencies, and lists serial ports. **You can build even if you see `Serial ports: none found`.** Connect a board when you’re ready to flash or read logs.
+
+## ESP-IDF Tools extension
+
+For project-specific C and C++ completions, install [ESP-IDF Tools](extensions/esp-idf-tools) in Zed 1.33. Select `extensions/esp-idf-tools` in **zed: install dev extension**. Building from source needs Rust on the Zed client. The repository root still provides the independent snippets extension.
+
+On Linux or WSL2 you can install the [v0.2.0 CLI](https://github.com/DavidJackso/zed-esp-idf/releases/tag/v0.2.0) without Go. After installing the SDK, run the following in Bash from the root of a trusted firmware project. Use `arm64` instead of `amd64` on ARM64. Choose a different destination if you already have a custom CLI there.
+
+```bash
+arch=amd64
+base=https://github.com/DavidJackso/zed-esp-idf/releases/download/v0.2.0
+(
+  set -e
+  cd "$(mktemp -d)"
+  curl -fsSLO "$base/espctl-linux-$arch"
+  curl -fsSLO "$base/SHA256SUMS"
+  grep "  espctl-linux-$arch$" SHA256SUMS | sha256sum -c -
+  install -Dm755 "espctl-linux-$arch" "$HOME/.local/bin/espctl"
+) && export PATH="$HOME/.local/bin:$PATH" && espctl version && espctl setup
+```
+
+Keep `~/.local/bin` on your PATH. Reopen the folder in Zed and run `espctl check`. Use `espctl setup --print` to preview or merge custom settings. This replaces the `espctl clangd` step below for extension users. Install tasks separately with `espctl zed-tasks`.
+
+For a project with these settings already in place, the extension can download and verify a private CLI for the language server. Try `CONFIG_FREERTOS_H` to see the current tick rate and `esp_timer_get_t` to insert a header. [Installation, offline use and troubleshooting](extensions/esp-idf-tools/README.md).
 
 ## First project
 

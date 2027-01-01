@@ -1,2 +1,5 @@
 # Local ESP-IDF Installation Manager configuration
 /eim_config.toml
+
+/extensions/esp-idf-tools/target/
+/extensions/esp-idf-tools/extension.wasm

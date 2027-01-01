@@ -21,10 +21,16 @@ type change struct {
 	Text  string
 }
 
+type completionRequest struct {
+	text   string
+	cursor position
+}
+
 type editorState struct {
 	mu        sync.Mutex
 	documents map[string]string
-	pending   map[string]string
+	pending   map[string]completionRequest
+	config    configCache
 }
 
 func (s *editorState) request(body []byte) {
@@ -34,6 +40,7 @@ func (s *editorState) request(body []byte) {
 		Params struct {
 			TextDocument   struct{ URI, Text string }
 			ContentChanges []change
+			Position       position
 		}
 	}
 	if json.Unmarshal(body, &req) != nil {
@@ -74,7 +81,7 @@ func (s *editorState) request(body []byte) {
 		delete(s.documents, doc.URI)
 	case "textDocument/completion":
 		if text, ok := s.documents[doc.URI]; ok && len(req.ID) > 0 {
-			s.pending[string(req.ID)] = text
+			s.pending[string(req.ID)] = completionRequest{text, req.Params.Position}
 		}
 	}
 }
@@ -96,13 +103,16 @@ func (s *editorState) response(body []byte, catalog map[string]apiHeader) []byte
 		return body
 	}
 	s.mu.Lock()
-	text, ok := s.pending[string(msg.ID)]
+	req, ok := s.pending[string(msg.ID)]
 	delete(s.pending, string(msg.ID))
 	s.mu.Unlock()
 	if !ok {
 		return body
 	}
-	return addIncludeEdits(body, text, catalog)
+	if prefix := req.configPrefix(); prefix != "" {
+		return req.configCompletions(body, prefix, s.config.load())
+	}
+	return addIncludeEdits(body, req.text, catalog)
 }
 
 func relayLSP(in io.Reader, out io.Writer, transform func([]byte) []byte) error {
@@ -135,10 +145,28 @@ func relayLSP(in io.Reader, out io.Writer, transform func([]byte) []byte) error 
 }
 
 func runLSP(args []string, in io.Reader, out, errOut io.Writer) int {
-	const usage = "Usage: espctl lsp /absolute/path/to/clangd [OPTIONS]"
+	const usage = "Usage: espctl lsp --auto | /absolute/path/to/clangd [OPTIONS]"
 	if helpRequested(args) {
 		fmt.Fprintln(out, usage)
 		return 0
+	}
+	var env *sdkEnvironment
+	if len(args) == 1 && args[0] == "--auto" {
+		if !checkProjectRoot("lsp --auto", errOut) {
+			return 1
+		}
+		var err error
+		env, err = loadEnvironment(errOut)
+		if err != nil {
+			fmt.Fprintln(errOut, "espctl lsp:", err)
+			return 1
+		}
+		binary, flags, err := env.clangdCommand()
+		if err != nil {
+			fmt.Fprintln(errOut, "espctl lsp:", err)
+			return 1
+		}
+		args = append([]string{binary, "--header-insertion=iwyu"}, flags...)
 	}
 	if len(args) == 0 || !filepath.IsAbs(args[0]) || filepath.Base(args[0]) != "clangd" {
 		fmt.Fprintln(errOut, usage)
@@ -147,10 +175,20 @@ func runLSP(args []string, in io.Reader, out, errOut io.Writer) int {
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Stderr = errOut
 	p, err := readProject()
-	home, _ := os.UserHomeDir()
-	sdk, sdkErr := findSDK(home, runtime.GOOS)
+	var sdk sdkConfig
+	var sdkErr error
+	if env != nil {
+		sdk = env.sdk
+		cmd.Env = env.vars
+	} else {
+		home, _ := os.UserHomeDir()
+		sdk, sdkErr = findSDK(home, runtime.GOOS)
+	}
 	// A missing build must not prevent ordinary clangd features from working.
 	if err != nil || sdkErr != nil || filepath.Clean(p.SDK) != filepath.Clean(sdk.path) {
+		if env != nil {
+			fmt.Fprintln(errOut, "ESP-IDF build metadata missing or stale. Run espctl setup to enable SDK completions.")
+		}
 		cmd.Stdin, cmd.Stdout = in, out
 		err = cmd.Run()
 	} else {
@@ -175,7 +213,7 @@ func serveClangd(cmd *exec.Cmd, in io.Reader, out, errOut io.Writer, catalog map
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	state := editorState{documents: map[string]string{}, pending: map[string]string{}}
+	state := editorState{documents: map[string]string{}, pending: map[string]completionRequest{}}
 	go func() {
 		defer stdin.Close()
 		if err := relayLSP(in, stdin, func(b []byte) []byte { state.request(b); return b }); err != nil {

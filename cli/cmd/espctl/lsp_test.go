@@ -32,7 +32,7 @@ func TestIncludeEdits(t *testing.T) {
 }
 
 func TestIncrementalLSP(t *testing.T) {
-	state := editorState{documents: map[string]string{}, pending: map[string]string{}}
+	state := editorState{documents: map[string]string{}, pending: map[string]completionRequest{}}
 	send := func(s string) {
 		t.Helper()
 		if !json.Valid([]byte(s)) {
@@ -43,7 +43,7 @@ func TestIncrementalLSP(t *testing.T) {
 	send(`{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///x.cpp","text":"// 🐈\nvoid f(){}"}}}`)
 	send(`{"method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///x.cpp"},"contentChanges":[{"range":{"start":{"line":0,"character":5},"end":{"line":0,"character":5}},"text":"! "}]}}`)
 	send(`{"id":"a","method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.cpp"}}}`)
-	if got := state.pending[`"a"`]; got != "// 🐈! \nvoid f(){}" {
+	if got := state.pending[`"a"`].text; got != "// 🐈! \nvoid f(){}" {
 		t.Fatalf("UTF-16 document: %q", got)
 	}
 	send(`{"method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///x.cpp"},"contentChanges":[{"text":"new"}]}}`)

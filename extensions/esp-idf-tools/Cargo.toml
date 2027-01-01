@@ -1,0 +1,18 @@
+[package]
+name = "esp-idf-tools"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sha2 = "0.10"
+zed_extension_api = "=0.7.0"
+
+[profile.release]
+opt-level = "s"
+strip = "debuginfo"
+lto = true

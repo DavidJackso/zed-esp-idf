@@ -58,6 +58,8 @@ func checkSetup(file string, fix bool, out, errOut io.Writer) error {
 			configErr = errors.Join(configErr, fmt.Errorf("missing %s. Run espctl clangd", f.name))
 		} else if err != nil {
 			return err
+		} else if f.name == ".zed/settings.json" && string(data) == extensionSettings {
+			fmt.Fprintln(out, "Zed language server: esp-idf-lsp")
 		} else if !bytes.Equal(data, []byte(f.want)) {
 			fmt.Fprintf(out, "Custom %s. Compare with espctl clangd --print\n", f.name)
 		}
@@ -80,6 +82,11 @@ func checkSetup(file string, fix bool, out, errOut io.Writer) error {
 		return fmt.Errorf("%w. Check SRCS and run espctl reconfigure", err)
 	}
 	fmt.Fprintf(out, "Compilation database: %d commands\n", n)
+	if data, err := os.ReadFile(configHeader); err != nil {
+		fmt.Fprintf(out, "Cannot read %s. Run espctl reconfigure for CONFIG_* completions.\n", configHeader)
+	} else {
+		fmt.Fprintf(out, "CONFIG_* definitions in sdkconfig.h: %d\n", len(readConfigOptions(data)))
+	}
 	shards, _ := filepath.Glob("build/.cache/clangd/index/*.idx")
 	if len(shards) == 0 {
 		fmt.Fprintln(out, "No cached index yet. Open a C/C++ file in the trusted project in Zed.")

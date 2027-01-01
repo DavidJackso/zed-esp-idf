@@ -1,0 +1,42 @@
+name: ESP-IDF Tools
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-wasip2
+      - name: Test and build the Zed extension
+        working-directory: extensions/esp-idf-tools
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo build --locked --release --target wasm32-wasip2
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.5'
+          cache: false
+      - name: Verify the release binaries
+        run: |
+          scripts/build-cli.sh dist
+          dist/espctl-linux-amd64 version
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$(dist/espctl-linux-amd64 version)" = "espctl ${GITHUB_REF_NAME#v}"
+            cmp dist/SHA256SUMS extensions/esp-idf-tools/SHA256SUMS
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: esp-idf-tools
+          path: |
+            dist/
+            extensions/esp-idf-tools/target/wasm32-wasip2/release/esp_idf_tools.wasm

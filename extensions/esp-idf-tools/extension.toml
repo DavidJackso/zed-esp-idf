@@ -1,0 +1,12 @@
+id = "esp-idf-tools"
+name = "ESP-IDF Tools"
+version = "0.2.0"
+schema_version = 1
+authors = ["DavidJackso"]
+description = "ESP-IDF language server for C and C++ projects with Espressif clangd, automatic includes and CONFIG_ completions on Linux and WSL2."
+repository = "https://github.com/DavidJackso/zed-esp-idf"
+
+[language_servers.esp-idf-lsp]
+languages = ["C", "C++"]
+opt_in_languages = ["C", "C++"]
+language_ids = { C = "c", "C++" = "cpp" }

@@ -40,6 +40,9 @@ func TestClangdCompletions(t *testing.T) {
 
 	limitCompletionDatabase(t)
 	server := readZedSettings(t).LSP["clangd"].Binary
+	runCommand("setup")
+	runCommand("setup")
+	runCommand("check")
 	p, err := readProject()
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +74,10 @@ func TestClangdCompletions(t *testing.T) {
 			if err != nil {
 				t.Fatalf("clangd: %v\n%s", err, logs.String())
 			}
-			for _, text := range []string{`"filterText":"esp_timer_get_time"`, `gpio_set_level(${1:`, `#include \"esp_timer.h\"`, `#include \"esp_wifi.h\"`} {
+			for _, text := range []string{
+				`"filterText":"esp_timer_get_time"`, `gpio_set_level(${1:`, `#include \"esp_timer.h\"`, `#include \"esp_wifi.h\"`,
+				`#include \"sdkconfig.h\"`, `CONFIG_FREERTOS_HZ = `, `CONFIG_LOG_DEFAULT_LEVEL = `, `menuconfig →`,
+			} {
 				if !bytes.Contains(out, []byte(text)) {
 					t.Errorf("missing completion %q in %s\n%s", text, out, logs.String())
 				}
@@ -79,7 +85,14 @@ func TestClangdCompletions(t *testing.T) {
 		})
 	}
 	t.Run("fix and reconfigure", func(t *testing.T) {
-		const src = "#include \"esp_wifi.h\"\n#include \"esp_timer.h\"\nvoid app_main(void) {}\n"
+		const src = `#include "sdkconfig.h"
+#include "esp_wifi.h"
+#include "esp_timer.h"
+#if CONFIG_FREERTOS_HZ <= 0
+#error Invalid tick frequency
+#endif
+void app_main(void) { (void)CONFIG_LOG_DEFAULT_LEVEL; }
+`
 		if err := os.WriteFile("main/demo.c", []byte(src), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -136,12 +149,12 @@ func limitCompletionDatabase(t *testing.T) {
 }
 
 // The clangd sync request waits for the background index before the
-// three completion requests for the open buffer.
+// completion requests for the open buffer.
 const completionRequests = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"textDocument":{"completion":{"completionItem":{"snippetSupport":true}}}}}}
 ---
 {"jsonrpc":"2.0","method":"initialized","params":{}}
 ---
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":%[1]q,"languageId":%[2]q,"version":1,"text":"#include \"driver/gpio.h\"\nvoid check(void) {\n    esp_timer_get_t;\n    gpio_set_l;\n    esp_wifi_star;\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":%[1]q,"languageId":%[2]q,"version":1,"text":"#include \"driver/gpio.h\"\nvoid check(void) {\n    esp_timer_get_t;\n    gpio_set_l;\n    esp_wifi_star;\n    int cfg = CONFIG_LOG_DEFAULT_L;\n}\n#if CONFIG_FREERTOS_H\n#endif\n"}}}
 ---
 {"jsonrpc":"2.0","id":2,"method":"sync","params":{}}
 ---
@@ -151,7 +164,11 @@ const completionRequests = `{"jsonrpc":"2.0","id":1,"method":"initialize","param
 ---
 {"jsonrpc":"2.0","id":5,"method":"textDocument/completion","params":{"textDocument":{"uri":%[1]q},"position":{"line":4,"character":17}}}
 ---
-{"jsonrpc":"2.0","id":6,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/completion","params":{"textDocument":{"uri":%[1]q},"position":{"line":5,"character":34}}}
+---
+{"jsonrpc":"2.0","id":7,"method":"textDocument/completion","params":{"textDocument":{"uri":%[1]q},"position":{"line":7,"character":21}}}
+---
+{"jsonrpc":"2.0","id":8,"method":"shutdown","params":null}
 ---
 {"jsonrpc":"2.0","method":"exit","params":null}
 `

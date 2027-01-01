@@ -19,6 +19,9 @@ func main() {
 func run(args []string, out, errOut io.Writer) int {
 	const usage = `Usage: espctl <command>
 
+  version                             Print the espctl version
+  setup [--print]                     Enable the ESP-IDF Tools extension for this project
+  lsp --auto                          Start the ESP-IDF language server over stdio
   doctor                              Check the SDK and list serial ports
   init [--zed] [--cpp] [NAME]         Create a C or C++ firmware project
   zed-tasks [--print]                 Install or print .zed/tasks.json
@@ -49,6 +52,15 @@ func run(args []string, out, errOut io.Writer) int {
 
 	command, rest := args[0], args[1:]
 	switch command {
+	case "version":
+		if len(rest) != 0 {
+			fmt.Fprintln(errOut, "Usage: espctl version")
+			return 2
+		}
+		fmt.Fprintln(out, "espctl 0.2.0")
+		return 0
+	case "setup":
+		return runEditorSetup("setup", rest, out, errOut)
 	case "init":
 		return runInit(rest, os.Stdin, out, errOut)
 	case "zed-tasks":
